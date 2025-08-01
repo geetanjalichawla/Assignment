@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Auction Socket Client</title>
+    <style>
+      #actions {
+        display: none;
+        margin-top: 20px;
+      }
+      body {
+        font-family: sans-serif;
+      }
+      label {
+        display: block;
+        margin: 10px 0;
+      }
+      input,
+      button {
+        padding: 6px;
+        margin-top: 4px;
+      }
+      pre {
+        background: #eee;
+        padding: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Auction Bidder Client</h2>
+
+    <div id="connectForm">
+      <label>JWT Token: <input type="text" id="token" /></label>
+      <label>Auction ID: <input type="number" id="auctionId" /></label>
+      <button onclick="connectSocket()">Connect</button>
+    </div>
+
+    <div id="actions">
+      <label>Bid Amount: <input type="number" id="amount" /></label>
+      <button onclick="sendBid()">Create Bid</button>
+      <button onclick="getRank()">Check My Rank</button>
+    </div>
+
+    <h3>Logs:</h3>
+    <pre id="output"></pre>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+      let socket;
+
+      function log(message) {
+        const output = document.getElementById('output');
+        output.textContent += message + '\n';
+        output.scrollTop = output.scrollHeight;
+      }
+
+      function connectSocket() {
+        const token = document.getElementById('token').value.trim();
+        const auctionId = document.getElementById('auctionId').value.trim();
+
+        if (!token || !auctionId) {
+          return alert('Please provide both Token and Auction ID');
+        }
+
+        socket = io('http://localhost:3000', {
+          query: { token, auctionId }
+        });
+
+        socket.on('connect', () => {
+          log('✅ Connected to auction server');
+          document.getElementById('actions').style.display = 'block';
+          document.getElementById('connectForm').style.display = 'none';
+          getRank(); // Fetch initial rank on connect
+        });
+
+        socket.on('disconnect', () => {
+          log('❌ Disconnected from auction server');
+          document.getElementById('actions').style.display = 'none';
+          document.getElementById('connectForm').style.display = 'block';
+        });
+
+        socket.on('connect_error', (err) => {
+          log('🚫 Connection error: ' + err.message);
+        });
+
+        socket.on('newBid', (data) => {
+          getRank();
+          log(`📢 New Bid: ${JSON.stringify(data)}`);
+        });
+      }
+
+      function sendBid() {
+        const amount = Number(document.getElementById('amount').value);
+        if (!socket || !socket.connected) return alert('Socket not connected!');
+        socket.emit('createBid', { amount }, (res) => {
+          log(`🎯 createBid response: ${JSON.stringify(res)}`);
+        });
+      }
+
+      function getRank() {
+        if (!socket || !socket.connected) return alert('Socket not connected!');
+        socket.emit('myCurrentRank', {}, (res) => {
+          log(`🏆 myCurrentRank response: ${JSON.stringify(res)}`);
+        });
+      }
+    </script>
+  </body>
+</html>
